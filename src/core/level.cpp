@@ -1,5 +1,6 @@
 #include "../../include/level.h"
 #include "../../include/util.h"
+#include "../../include/physics.h"
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -23,7 +24,7 @@ bool filecheck(const char *filename)
 
     while (getline(file, line))
     {
-        for (int i = 0; i < line.length(); i++)
+        for (int i = 0; i < (int)line.length(); i++)
         {
             if (line[i] != ' ' && line[i] != '\t')
             {
@@ -83,6 +84,47 @@ const char *getEntityName(char entitySymbol)
     default:
         return "Unknown Entity";
     }
+}
+
+bool roomsreachable(const char horizontalConn[NUM_FLOORS][ROOMS_PER_FLOOR-1])
+{
+    bool visit[NUM_FLOORS][ROOMS_PER_FLOOR]={};
+    int floorq[TOTAL_ROOMS];
+    int roomq[TOTAL_ROOMS];
+
+    floorq[0]=1;
+    roomq[0]=1;
+    visit[0][0]=true;
+
+    int next=0;
+    int count=1;
+    while (next<count)
+    {
+        int fromf=floorq[next];
+        int fromr=roomq[next];
+        next++;
+        for (int floor = 1; floor <= NUM_FLOORS; floor++)
+        {
+        
+            for (int room = 1; room <= ROOMS_PER_FLOOR; room++)
+            {
+                if (visit[floor - 1][room - 1])
+                    continue;
+
+                char connection;
+                if (isDirectlyConnected(fromf, fromr, floor, room,
+                                        horizontalConn, connection))
+                {
+                    visit[floor - 1][room - 1] = true;
+                    floorq[count] = floor;
+                    roomq[count] = room;
+                    count++;
+                }
+            }
+        }
+    }
+
+    return count= TOTAL_ROOMS;    
 }
 
 bool loadBuildingMap(const char *filename,
@@ -158,21 +200,36 @@ bool loadBuildingMap(const char *filename,
 
         for (int column = start; column < end; column++)
         {
-            if (itemline[column] != ' ')
-            {    
-                if (count == MAX_ENTITIES_PER_ROOM)
-                    return false;
-            
-            roomEntities[floor][room][count] = itemline[column];
-            count++;
+            char symbol = itemline[column];
 
+            if (symbol == ' ')
+                continue;
+
+            if (string(getEntityName(symbol)) == "Unknown Entity")
+            {
+                cout << "Error. Unknown item '" << symbol
+                    << "' in F" << floor + 1 << "-R" << room + 1 << endl;
+                return false;
             }
 
+            if (count >= MAX_ENTITIES_PER_ROOM)
+            {
+                cout << "Error. Too many items in F" << floor + 1
+                    << "-R" << room + 1 << endl;
+                return false;
+            }
+
+            roomEntities[floor][room][count] = symbol;
+            count++;
         }
         entityCounts[floor][room]=count;
     }
 }
-
+if (!roomsreachable(horizontalConn))
+{
+    cout<<"Error, Some rooms cannot be reached on this map"<<endl;
+    return false;
+}
 
 return true;
 }
@@ -194,6 +251,9 @@ bool loadInitialState(const char* filename,
 
     string setting;
     string unusedval;
+
+    playerFloor=playerFloor;
+    playerRoom=playerRoom;
 
     int startingEnergy=0;
     int startingTime=0;
@@ -237,6 +297,12 @@ bool loadInitialState(const char* filename,
         cout << "Error. Missing initial state settings" << endl;
         return false;
     }
+    if (startingEnergy<0 || startingEnergy>MAX_ENERGY || startingTime<0 ||
+         startingTime> MAX_TIME || startingScore<0)
+         {
+            cout<<"Error. Invalid starting values"<<endl;
+            return false;
+         }
     energy= startingEnergy;
     time= startingTime;
     score= startingScore;
