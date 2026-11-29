@@ -4,11 +4,14 @@
 #include <cstring>
 #include <iostream>
 #include <iomanip>
+#include "state.h"
 
 
 // File persistence for savegame.txt and game_summary.txt using primitive variables
 
 using namespace std;
+
+const int MAX_EMERGENCY_TRIPS = 3; // Maximum number of emergency trips
 
 bool saveGameStateToFile(const char* filename, int playerFloor, int playerRoom, int energy, int time, int score,
                          const char inventory[MAX_INVENTORY_CAPACITY], int inventoryCount,
@@ -130,7 +133,7 @@ bool loadGameStateFromFile(const char* filename,
         return false;
     }
 
-    if (TempFloor < 1 || TempFloor > NUM_FLOORS || TempRoom < 1 || TempRoom > ROOMS_PER_FLOOR) { 
+    if (TempFloor < 0 || TempFloor >= NUM_FLOORS || TempRoom < 0 || TempRoom >= ROOMS_PER_FLOOR) { 
         return false;
     }
 
@@ -158,7 +161,7 @@ bool loadGameStateFromFile(const char* filename,
     if (!(file >> setw(sizeof(line)) >> line >> TempEmergencyTrips) || strcmp(line, "EmergencyTrips") != 0) {
         return false;
     }
-    if (TempEmergencyTrips < 0) { 
+    if (TempEmergencyTrips < 0 || TempEmergencyTrips > MAX_EMERGENCY_TRIPS) { 
         return false;
     }   
 
@@ -170,10 +173,30 @@ bool loadGameStateFromFile(const char* filename,
     }
 
     for (int i = 0; i < TempInventoryCount; i++) {
-        if (!(file >> TempInventory[i]) || TempInventory[i] == ENT_NONE || TempInventory[i]  <= 32 || TempInventory[i] >= 127) {
+        if (!(file >> TempInventory[i]) ) {
+            return false;
+        }
+
+        char item = TempInventory[i];
+        bool IsValidItem = (item == ENT_MASTER_KEY || item == ENT_ENERGY_PACK ||
+                            item == ENT_EMERGENCY_TOOLKIT ||
+                            item == ENT_CLUE_4 ||
+                            item == ENT_FUSE ||
+                            item == ENT_CAT ||
+                            item == ENT_LIFT_PASS ||
+                            item == ENT_MEDICAL_KIT ||
+                            item == ENT_EMERGENCY_CARD ||
+                            item == ENT_CLUE_2 ||
+                            item == ENT_CLUE_7 ||
+                            item == ENT_CABINET_TRAIN_KEY ||
+                            item == ENT_CAT_CARRIER ||
+                            item == ENT_OBSERVATION_TOKEN);
+    
+        if (!IsValidItem) {
             return false;
         }
     }
+    
 
     if (!(file >> setw(sizeof(line)) >> line) || strcmp(line, "Objectives") != 0) {
         return false;
@@ -194,7 +217,7 @@ bool loadGameStateFromFile(const char* filename,
             if (!(file >> setw(sizeof(line)) >> line >> FileFloor >> FileRoom) || strcmp(line, "Room") != 0) {
                 return false;
             }
-            if (FileFloor < 0 || FileFloor >= NUM_FLOORS || FileRoom < 0 || FileRoom >= ROOMS_PER_FLOOR) {
+            if (FileFloor != f || FileRoom != r) {
                 return false;
             }
 
@@ -206,7 +229,27 @@ bool loadGameStateFromFile(const char* filename,
             }
 
             for (int e = 0; e < TempEntityCounts[FileFloor][FileRoom]; e++) {
-                if (!(file >> TempRoomEntities[FileFloor][FileRoom][e]) || TempRoomEntities[FileFloor][FileRoom][e] == ENT_NONE || TempRoomEntities[FileFloor][FileRoom][e] <= 32 || TempRoomEntities[FileFloor][FileRoom][e] >= 127) {
+                if (!(file >> TempRoomEntities[FileFloor][FileRoom][e])) {
+                    return false;
+                }
+                char ent = TempRoomEntities[FileFloor][FileRoom][e];
+                bool IsValidEntity = (ent == ENT_MASTER_KEY ||       
+                                      ent == ENT_ENERGY_PACK ||
+                                      ent == ENT_EMERGENCY_TOOLKIT ||
+                                      ent == ENT_CLUE_4 ||
+                                      ent == ENT_FUSE ||
+                                      ent == ENT_CAT ||
+                                      ent == ENT_CONTROL_PANEL ||
+                                      ent == ENT_LIFT_PASS ||
+                                      ent == ENT_PASSENGER ||
+                                      ent == ENT_MEDICAL_KIT ||
+                                      ent == ENT_EMERGENCY_CARD ||
+                                      ent == ENT_CLUE_2 ||
+                                      ent == ENT_CLUE_7 ||
+                                      ent == ENT_CABINET_TRAIN_KEY ||
+                                      ent == ENT_CAT_CARRIER ||
+                                      ent == ENT_OBSERVATION_TOKEN);
+                if (!IsValidEntity) {
                     return false;
                 }
             }
@@ -258,6 +301,7 @@ void writeGameSummaryReport(const char* filename,
 
     ofstream file(filename);
     if (!file.is_open()) {
+        cout << "Error: Failed to open the summary report file!" << endl;
         return;
     }
 
@@ -301,7 +345,10 @@ int CompletedObjectivesCount = 0;
 for (int i = 0; i < NUM_OBJECTIVES; i++) {
     if (objectives[i]) {
         file << "[YES] ";
-        CompletedObjectivesCount++;
+
+        if (i < OBJ_MISSION_WON) {
+            CompletedObjectivesCount++;
+        }
     } else {
         file << "[NO] ";
     }
@@ -311,7 +358,7 @@ for (int i = 0; i < NUM_OBJECTIVES; i++) {
 
 
 file << "Session Audit: " << endl;
-file << "Total Objectives Completed: " << CompletedObjectivesCount << " / " << NUM_OBJECTIVES << endl;
+file << "Total Objectives Completed: " << CompletedObjectivesCount << " / " << OBJ_MISSION_WON << endl;
 if (victory) {
     file << "Game Completed Successfully!" << endl;
 } else if (remainingEnergy <= 0) {
