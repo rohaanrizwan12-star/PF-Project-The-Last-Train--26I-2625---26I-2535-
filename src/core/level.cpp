@@ -124,7 +124,7 @@ bool roomsreachable(const char horizontalConn[NUM_FLOORS][ROOMS_PER_FLOOR-1])
         }
     }
 
-    return count= TOTAL_ROOMS;    
+    return count== TOTAL_ROOMS;    
 }
 
 bool loadBuildingMap(const char *filename,
