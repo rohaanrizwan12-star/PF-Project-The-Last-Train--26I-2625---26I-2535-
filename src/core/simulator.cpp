@@ -96,6 +96,8 @@ bool handleMoveCommand(int targetFloor, int targetRoom,
 
     switch (connType)
     {
+        case 'S':
+        case 'L':
         case 'D':
             energyy= COST_MOVE_ORDINARY_ENERGY;
             timee= COST_MOVE_ORDINARY_TIME;
@@ -111,9 +113,8 @@ bool handleMoveCommand(int targetFloor, int targetRoom,
         case '2':
             energyy= COST_MOVE_LIFT_ENERGY;
             timee= COST_MOVE_LIFT_TIME;
-            if (!lift2Operational)
-                emergencyTripsLeft--;
             break;
+
         default:
             cout << "Error. Invalid connection type" << endl;
             return false;
@@ -129,7 +130,7 @@ bool handleMoveCommand(int targetFloor, int targetRoom,
         emergency = false;
     }
 
-    if (emergency && emergencyTripsLeft < 0 || !hasItem(inventory, inventoryCount, ENT_EMERGENCY_CARD))
+    if (emergency && (emergencyTripsLeft <= 0 || !hasItem(inventory, inventoryCount, ENT_EMERGENCY_CARD)))
     {
         cout << "Error. Cannot use emergency lift without emergency card and no emergency trips left" << endl;
         return false;
@@ -141,7 +142,7 @@ bool handleMoveCommand(int targetFloor, int targetRoom,
 
     if (emergency)
     {
-        emergencyTripsLeft--;
+        emergencyTripsLeft--; //reducing the trip counts after one sucessfull trip.
     }
     return true;
 }
@@ -180,8 +181,7 @@ for (int i=0;i<3;i++)
     }
 }
 applyResourceDelta(energy, time, COST_INSPECT_ENERGY, COST_INSPECT_TIME);
-
-
+return true;
 }
 
 
@@ -228,6 +228,7 @@ bool handleCollectCommand(char itemSymbol, int currentFloor, int currentRoom,
             break;
 
         case ENT_OBSERVATION_TOKEN:
+            storeinventory=false;
             energypick=0;
             timepick=BONUS_OBSERVATION_TOKEN;
             break;
@@ -278,7 +279,7 @@ bool handleCollectCommand(char itemSymbol, int currentFloor, int currentRoom,
 
     //fill the gap after iteam has been collected
 
-    for(int i=0; i<index; i++)
+    for(int i=index; i<entityCount-1; i++)
     {
         entities[i]=entities[i+1];
     }
@@ -311,7 +312,7 @@ bool handleUseCommand(char itemSymbol, int currentFloor, int currentRoom,
     switch (itemSymbol)
     {
     case ENT_FUSE:
-        if (currentFloor !=3 || currentFloor !=4 || objectives[OBJ_FUSE_INSTALLED])
+        if (currentFloor !=3 || currentRoom !=4 || objectives[OBJ_FUSE_INSTALLED])
             return false;
         if (!installFuseControlPanel(inventory,inventoryCount,objectives,score ))
             return false;
@@ -370,7 +371,7 @@ bool handleUnlockCabinetCommand(const char* code, int currentFloor, int currentR
         return false;
 
     objectives[OBJ_CABINET_UNLOCKED]=true;
-    applyScoreDelta(score, OBJ_CABINET_UNLOCKED);
+    applyScoreDelta(score, SCORE_CABINET_UNLOCK);
 
     return true;
 }
@@ -392,4 +393,138 @@ void runSimulation(int& playerFloor, int& playerRoom,
 {
 
     const char savePath[]="out/savegame.txt";
+    const char summarypath[]="out/game_summary.txt";
+    cout<<"Commands:\n Move \n Inspect \n Collect \n Use \n Unlock \n Map \n Objectives \n Save \n Load \n Quit"<<endl;
+
+    while (!checkEndConditions(energy, time, objectives))
+    {
+        if (!validroom(playerFloor,playerRoom))
+        {
+            cout<<"Invalid Player Location"<<endl;
+            return;
+        }
+
+        renderDashboard(playerFloor, playerRoom, energy, time, score, inventory, inventoryCount,emergencyTripsLeft);
+
+        cout<<"Enter command ";
+        string command;
+        if (!(cin >> command))
+            return;
+        
+        int &count= entityCounts[playerFloor-1][playerRoom -1];
+        bool sucess=false;
+
+        if (command== "Move")
+        {
+            int floor,room;
+            cout<<"To which Floor and Room"<<endl;
+
+            if (!(cin>>floor>>room))
+                return;
+            
+            if (!validroom(floor,room))
+            {
+                cout<<"Choose a room from 1 to 4 and a floor from 1 to 5"<<endl;
+                continue;
+            }
+            sucess= handleMoveCommand(floor,room,playerFloor,playerRoom,energy,time,horizontalConn,inventory,inventoryCount,
+            emergencyTripsLeft, objectives[OBJ_LIFT2_ACTIVE]);
+        }
+        else if (command =="Inspect")
+        {
+            sucess= handleInspectCommand(playerFloor, playerRoom,energy,time, roomEntities, count, objectives, score);
+        }
+        else if (command== "Collect" || command =="Use")
+        {
+            string symbol;
+            cout<<"Input Item symbol"<<endl;
+
+            if (!(cin>>symbol))
+                return;
+            if (symbol[1] != '\0')
+            {
+                cout<<"Enter only one symbol"<<endl;
+                continue;
+            }
+
+            char item= symbol[0];
+
+            if (command=="Collect")
+            {
+                sucess= handleCollectCommand(item, playerFloor, playerRoom, energy, time, score, roomEntities,
+                count, inventory, inventoryCount, objectives);
+
+                if (sucess && item== ENT_EMERGENCY_CARD)
+                    emergencyTripsLeft=3;
+            }    
+            else 
+            {
+                sucess= handleUseCommand(item, playerFloor, playerRoom, energy, time, score, 
+                    inventory, inventoryCount, objectives);
+            }
+        }
+        else if (command=="Unlock")
+        {
+            string code;
+            cout<<"Input the Cabinet code: "<<endl;
+
+            if (!(cin>>code))
+              return;
+            
+            sucess= handleUnlockCabinetCommand(&code[0], playerFloor, playerRoom, objectives, score, roomEntities, count);
+            if (sucess)
+                applyResourceDelta(energy,time, COST_ITEM_USE_ENERGY, COST_ITEM_USE_TIME);
+        }
+        else if (command =="Map")
+        {
+            renderAsciiBuilding(playerFloor,playerRoom);
+            continue;
+        }
+        else if (command =="Objectives")
+        {
+            renderObjectivesChecklist(objectives);
+            continue;
+        }
+        else if (command =="Save")
+        {
+            sucess=saveGameStateToFile(savePath, playerFloor, playerRoom, energy, time, score, inventory, 
+                inventoryCount, objectives, emergencyTripsLeft, roomEntities, entityCounts);
+            if (sucess)
+            cout<<"Game saved. "<<endl;
+        }
+        else if (command =="Load")
+        {
+            sucess= loadGameStateFromFile(savePath, playerFloor, playerRoom, energy, time, score, inventory, 
+                inventoryCount, objectives, emergencyTripsLeft, roomEntities, entityCounts);
+
+            if (sucess)
+            cout<<"Game loaded."<<endl;
+        }
+        else if (command =="Quit")
+        {
+            return;
+        }
+        else
+        {
+            cout<<"Unknown command"<<endl;
+            continue;
+        }
+        
+        if (!sucess)
+            cout<<"Command Failed!"<<endl;
+    }
+    bool win= objectives[OBJ_MISSION_WON] || (objectives[OBJ_TRAIN_PREPARED] && !objectives[OBJ_MISSION_FAILED]);
+
+    if (win && !objectives[OBJ_MISSION_WON])
+        applyScoreDelta(score, SCORE_MISSION_VICTORY);
+    
+    objectives[OBJ_MISSION_WON]= win;
+    objectives[OBJ_MISSION_FAILED]= !win;
+
+    if (win)
+    cout<<"You won!!"<<endl;
+    else
+    cout<<"Mission Failed"<<endl;
+
+    writeGameSummaryReport(summarypath, score, energy, time, objectives, win);
 }
