@@ -338,7 +338,7 @@ bool handleUseCommand(char itemSymbol, int currentFloor, int currentRoom,
     case ENT_CABINET_TRAIN_KEY:
         if (currentFloor !=5 || currentRoom !=2 || objectives[OBJ_TRAIN_PREPARED])
             return false;
-        if (!objectives[OBJ_PASSENGER_RESCUED] || !objectives[OBJ_CAT_SECURED] || !objectives[OBJ_LIFT2_ACTIVE])
+        if (!objectives[OBJ_PASSENGER_RESCUED] || !objectives[OBJ_CAT_SECURED])
             return false;
         objectives[OBJ_TRAIN_PREPARED]=true;
         applyScoreDelta(score, SCORE_PREPARE_TRAIN);
@@ -409,7 +409,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
         cout<<"Enter command ";
         string command;
         if (!(cin >> command))
-            return;
+            break; //input ends but will write the summary
         
         int &count= entityCounts[playerFloor-1][playerRoom -1];
         bool sucess=false;
@@ -428,7 +428,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
                 continue;
             }
             sucess= handleMoveCommand(floor,room,playerFloor,playerRoom,energy,time,horizontalConn,inventory,inventoryCount,
-            emergencyTripsLeft, objectives[OBJ_FUSE_INSTALLED]);
+            emergencyTripsLeft, objectives[OBJ_LIFT2_ACTIVE]);
         }
         else if (command =="Inspect")
         {
@@ -440,7 +440,8 @@ void runSimulation(int& playerFloor, int& playerRoom,
             cout<<"Input Item symbol"<<endl;
 
             if (!(cin>>symbol))
-                return;
+                break;
+
             if (symbol[1] != '\0')
             {
                 cout<<"Enter only one symbol"<<endl;
@@ -469,7 +470,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
             cout<<"Input the Cabinet code: "<<endl;
 
             if (!(cin>>code))
-              return;
+              break;
             
             sucess= handleUnlockCabinetCommand(&code[0], playerFloor, playerRoom, objectives, score, roomEntities, count);
             if (sucess)
@@ -502,7 +503,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
         }
         else if (command =="Quit")
         {
-            return;
+            break;
         }
         else
         {
