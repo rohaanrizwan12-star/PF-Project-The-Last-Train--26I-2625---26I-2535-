@@ -98,10 +98,9 @@ bool canTraverse(int targetFloor, int targetRoom, char connType,
         case '2':
             if (lift2Operational)
             {
-
-                return hasItem(inventory, inventoryCount, '('); //Check if the player has a fuse for lift 2
+               return true; // fuse installed and lift pass collected
             }
-            return emergencyTripsLeft > 0 && hasItem(inventory, inventoryCount, '$'); //Check if the player has an emergency card
+            return emergencyTripsLeft > 0 && hasItem(inventory, inventoryCount,ENT_EMERGENCY_CARD); //Check if the player has an emergency card
         default:
             return false;
         
