@@ -59,7 +59,7 @@ bool isDirectlyConnected(int fromF, int fromR, int toF, int toR,
             return true;
     }
     
-    if (lowerfloor == 1 && uperfloor == 2 && fromR == toR && (fromR == 2 || fromR == 3)) 
+    if (lowerfloor == 1 && uperfloor == 2 && (fromR == 2 || fromR == 3) && (toR==2 || toR ==3)) 
     {
         outConnType = '1';
         return true;
