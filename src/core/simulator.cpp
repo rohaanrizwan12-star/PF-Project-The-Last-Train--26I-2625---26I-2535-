@@ -4,9 +4,12 @@
 #include "logger.h"
 #include "viewer_iface.h"
 #include "util.h"
+#include "config.h"
+#include "state.h"
 
 #include <iostream>
 #include <string>
+#include <sstream>
 
 using namespace std;
 
@@ -15,6 +18,9 @@ const char stairsconection= 'S';
 const char lift1conection= '1';
 const char lift2conection= '2';
 const int emergencytriplimit=3;
+
+const char savepath[]="out/savegame.txt";
+const char summary[]= "out/game_summary.txt";
 
 
 //checking for valid room
@@ -38,6 +44,18 @@ bool validentitycount(int count)
     return true;
 }
 
+// finding the entity
+int findentity(const char entities[],int count, char entitysymbol)
+{
+    for(int i=0;i<count;i++)
+    {
+        if(entities[i]==entitysymbol)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
 
 
 bool handleMoveCommand(int targetFloor, int targetRoom,
@@ -128,11 +146,249 @@ bool handleMoveCommand(int targetFloor, int targetRoom,
     return true;
 }
 
+
+
 bool handleInspectCommand(int currentFloor, int currentRoom,
                           int& energy, int& time,
                           const char roomEntities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM],
                           int entityCount,
                           bool objectives[NUM_OBJECTIVES], int& score)
+{
+if (!validroom(currentFloor, currentRoom) || !validentitycount(entityCount))
+    {
+        cout << "Error. Invalid current room coordinates or entity count" << endl;
+        return false;
+    }
+ renderRoomDetails(currentFloor, currentRoom, roomEntities, entityCount);
+
+const char* entities=roomEntities[currentFloor-1][currentRoom-1];
+const char cluesymbol[]={ENT_CLUE_4, ENT_CLUE_2, ENT_CLUE_7};
+const char objectivesymbol[]={OBJ_CLUE_4, OBJ_CLUE_2, OBJ_CLUE_7};
+
+for (int i=0;i<3;i++)
+{
+    int objective=objectivesymbol[i];
+    if (!objectives[objective])
+    {
+        int index=findentity(entities, entityCount, cluesymbol[i]);
+        if (index!=-1)
+        {
+            objectives[objective]=true;
+            applyScoreDelta(score, SCORE_CLUE_FOUND);
+            cout << "Clue found: " << cluesymbol[i] << endl;
+        }
+    }
+}
+applyResourceDelta(energy, time, COST_INSPECT_ENERGY, COST_INSPECT_TIME);
+
+
+}
+
+
+bool handleCollectCommand(char itemSymbol, int currentFloor, int currentRoom,
+                          int& energy, int& time, int& score,
+                          char roomEntities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM],
+                          int& entityCount,
+                          char inventory[MAX_INVENTORY_CAPACITY], int& inventoryCount,
+                          bool objectives[NUM_OBJECTIVES])
+{
+    if (!validroom(currentFloor, currentRoom) || !validentitycount(entityCount))
+    {
+        cout << "Error. Invalid current room coordinates or entity count" << endl;
+        return false;
+    }
+
+    char *entities = roomEntities[currentFloor - 1][currentRoom - 1];
+    int index = findentity(entities, entityCount, itemSymbol);
+
+    if (index == -1)
+    {
+        cout << "Error. Item not found in the current room" << endl;
+        return false;
+    }
+
+    bool storeinventory=true;
+    int energypick=COST_ITEM_PICKUP_ENERGY;
+    int timepick=COST_ITEM_PICKUP_TIME;
+    int objective=-1;
+    int points=0;
+
+    switch (itemSymbol)
+    {
+        case ENT_ENERGY_PACK:
+            storeinventory=false; 
+            energypick= BONUS_ENERGY_PACK;
+            timepick=0;
+            break;
+
+        case ENT_EMERGENCY_TOOLKIT:
+            storeinventory=false;
+            energypick=BONUS_EMERGENCY_TOOLKIT;
+            timepick=0;
+            break;
+
+        case ENT_OBSERVATION_TOKEN:
+            energypick=0;
+            timepick=BONUS_OBSERVATION_TOKEN;
+            break;
+
+        case ENT_MASTER_KEY:
+            objective= OBJ_MASTER_KEY;
+            points= SCORE_KEY_COLLECT;
+            break;
+
+        case ENT_FUSE:
+            objective= OBJ_FUSE_COLLECTED;
+            break;
+
+        case ENT_LIFT_PASS:
+            objective= OBJ_LIFT_PASS;
+            points= SCORE_LIFT_PASS;
+            break;
+
+        case ENT_CAT_CARRIER:
+            objective= OBJ_CAT_CARRIER;
+            break;
+        
+        case ENT_CABINET_TRAIN_KEY:
+            if(!objectives[OBJ_CABINET_UNLOCKED])
+                return false;
+            
+            objective= OBJ_TRAIN_KEY;
+            points= SCORE_TRAIN_KEY;
+            break;
+        
+        case ENT_MEDICAL_KIT:
+        case ENT_EMERGENCY_CARD:
+            break;
+
+        default:
+            return false;
+    }
+
+    if (objective !=-1 && objectives[objective])
+        return false;
+
+    if (storeinventory)
+    {
+        if (hasItem(inventory, inventoryCount, itemSymbol) || !addItem(inventory,inventoryCount,itemSymbol))
+        {    return false;
+        }
+    }
+
+    //fill the gap after iteam has been collected
+
+    for(int i=0; i<index; i++)
+    {
+        entities[i]=entities[i+1];
+    }
+
+    entityCount-=1;
+    entities[entityCount]=ENT_NONE;
+
+    applyResourceDelta(energy,time,energypick,timepick);
+
+    if(objective !=-1)
+        objectives[objective]=true;
+    if(points>0)
+        applyScoreDelta(score,points);
+
+    objectives[OBJ_LIFT2_ACTIVE]=objectives[OBJ_FUSE_INSTALLED] && objectives[OBJ_LIFT_PASS];
+    
+    return true;
+}
+
+bool handleUseCommand(char itemSymbol, int currentFloor, int currentRoom,
+                      int& energy, int& time, int& score,
+                      char inventory[MAX_INVENTORY_CAPACITY], int& inventoryCount,
+                      bool objectives[NUM_OBJECTIVES])
+{
+    if (!hasItem(inventory, inventoryCount, itemSymbol))
+    {
+        return false;
+    }
+
+    switch (itemSymbol)
+    {
+    case ENT_FUSE:
+        if (currentFloor !=3 || currentFloor !=4 || objectives[OBJ_FUSE_INSTALLED])
+            return false;
+        if (!installFuseControlPanel(inventory,inventoryCount,objectives,score ))
+            return false;
+        objectives[OBJ_LIFT2_ACTIVE] =objectives[OBJ_LIFT_PASS];
+        break;
+    
+    case ENT_MEDICAL_KIT:
+        if (currentFloor !=4 || currentRoom !=1 || objectives[OBJ_PASSENGER_RESCUED])
+            return false;
+        if (!removeItem(inventory, inventoryCount, itemSymbol))
+            return false;
+        objectives[OBJ_PASSENGER_RESCUED]=true;
+        applyScoreDelta(score, SCORE_RESCUE_PASSENGER);
+        break;
+    
+    case ENT_CAT_CARRIER:
+        if (currentFloor !=3 || currentRoom !=3 || objectives[OBJ_CAT_SECURED])
+            return false;
+        objectives[OBJ_CAT_SECURED]= true;
+        applyScoreDelta(score, SCORE_SECURE_CAT);
+        break;
+
+    case ENT_CABINET_TRAIN_KEY:
+        if (currentFloor !=5 || currentRoom !=2 || objectives[OBJ_TRAIN_PREPARED])
+            return false;
+        if (!objectives[OBJ_PASSENGER_RESCUED] || !objectives[OBJ_CAT_SECURED] || !objectives[OBJ_LIFT2_ACTIVE])
+            return false;
+        objectives[OBJ_TRAIN_PREPARED]=true;
+        applyScoreDelta(score, SCORE_PREPARE_TRAIN);
+        break;
+
+    default:
+        return false;
+    }
+    applyResourceDelta(energy,time, COST_ITEM_USE_ENERGY, COST_ITEM_USE_TIME);
+    return true;
+}
+
+
+bool handleUnlockCabinetCommand(const char* code, int currentFloor, int currentRoom,
+                                bool objectives[NUM_OBJECTIVES], int& score,
+                                char roomEntities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM],
+                                int& entityCount)
+{
+    if (currentFloor !=5 || currentRoom !=1 || objectives[OBJ_CABINET_UNLOCKED])
+        return false;
+    
+    if (!validentitycount(entityCount) || code ==nullptr)
+        return false;
+    
+    const char* entity= roomEntities[currentFloor-1][currentRoom-1];
+    if (findentity(entity,entityCount, ENT_CABINET_TRAIN_KEY)== -1)
+        return false;
+    
+    if (!verifyCabinetCode(code, objectives))
+        return false;
+
+    objectives[OBJ_CABINET_UNLOCKED]=true;
+    applyScoreDelta(score, OBJ_CABINET_UNLOCKED);
+
+    return true;
+}
+
+
+bool checkEndConditions(int energy, int time, const bool objectives[NUM_OBJECTIVES])
+{
+    return energy <=0 || time <= 0 || objectives[OBJ_TRAIN_PREPARED] || objectives[OBJ_MISSION_WON] ||objectives[OBJ_MISSION_FAILED];
+
+}
+
+void runSimulation(int& playerFloor, int& playerRoom,
+                   int& energy, int& time, int& score,
+                   char inventory[MAX_INVENTORY_CAPACITY], int& inventoryCount,
+                   bool objectives[NUM_OBJECTIVES], int& emergencyTripsLeft,
+                   char horizontalConn[NUM_FLOORS][ROOMS_PER_FLOOR - 1],
+                   char roomEntities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM],
+                   int entityCounts[NUM_FLOORS][ROOMS_PER_FLOOR])
 {
     
 }
