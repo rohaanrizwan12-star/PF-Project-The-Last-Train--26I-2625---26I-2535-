@@ -1,0 +1,29 @@
+=============================================
+            GAME SUMMARY REPORT              
+=============================================
+Congratulations! You have successfully completed the game!
+Final Score: 520
+Remaining Energy: 4
+Remaining Time: 0
+Objectives Completed: 
+[YES] Master Key
+[YES] Clue 4
+[YES] Clue 2
+[YES] Clue 7
+[YES] Cabinet Unlocked
+[YES] Train Key
+[YES] Fuse Collected
+[YES] Fuse Installed
+[YES] Lift Pass
+[YES] Second Lift Activated
+[YES] Passenger Rescued
+[YES] Cat Carrier
+[YES] Cat Secured
+[YES] Train Prepared
+[YES] Mission Won
+[NO] Mission Failed
+Session Audit: 
+Total Objectives Completed: 14 / 14
+Game Completed Successfully!
+=============================================
+=============================================
