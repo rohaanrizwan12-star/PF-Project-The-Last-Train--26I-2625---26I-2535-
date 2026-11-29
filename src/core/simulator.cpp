@@ -428,7 +428,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
                 continue;
             }
             sucess= handleMoveCommand(floor,room,playerFloor,playerRoom,energy,time,horizontalConn,inventory,inventoryCount,
-            emergencyTripsLeft, objectives[OBJ_LIFT2_ACTIVE]);
+            emergencyTripsLeft, objectives[OBJ_FUSE_INSTALLED]);
         }
         else if (command =="Inspect")
         {
