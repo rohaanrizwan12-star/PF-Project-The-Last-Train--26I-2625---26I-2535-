@@ -1,5 +1,7 @@
 #include "viewer_iface.h"
 #include "util.h"
+#include "logger.h"
+#include "state.h"
 
 // Terminal UI and dashboard rendering using primitive parameter
 
@@ -51,35 +53,71 @@ void renderRoomDetails(int floor, int room, const char roomEntities[NUM_FLOORS][
 
 
 void renderAsciiBuilding(int playerFloor, int playerRoom) {
+    const char connections[NUM_FLOORS][ROOMS_PER_FLOOR - 1] = {
+        { CONN_DOOR,        CONN_DOOR,       CONN_LOCKED_DOOR },
+        { CONN_DOOR,        CONN_WINDOW,     CONN_DOOR        },
+        { CONN_SOLID_WALL,  CONN_DOOR,       CONN_DOOR        },
+        { CONN_DOOR,        CONN_SOLID_WALL, CONN_WINDOW      },
+        { CONN_LOCKED_DOOR, CONN_DOOR,       CONN_DOOR        }
+    };
     cout << "ASCII Representation of the Building:" << endl;
+    cout << "Legend: [P]=Player  L1/L2=Lifts  D=Door  L=Locked  W=Window  #=Wall" << endl;
 
-    for (int f = 0; f < NUM_FLOORS; f++) {
-        cout << "Current Floor:" << f + 1 << endl;
+    for (int f = NUM_FLOORS - 1; f >= 0; f--) {
+        cout << "Floor:" << f << endl;
+
         for ( int r = 0; r < ROOMS_PER_FLOOR; r++) {
-            cout << "Room:" << r + 1 << endl;
-            if ( f == playerFloor && r == playerRoom)
-            {
-                cout << "Player is here" << endl;
+            bool HasPlayer = (f == playerFloor && r == playerRoom);
+
+            if (HasPlayer) {
+                cout << "[P]";
+            } else if (r == 0 ) {
+                cout << "[L1]";
+            } else if (r == ROOMS_PER_FLOOR - 1) {
+                cout << "[L2]";
+            } else {
+                cout << "[R " << r << " ]";
             }
-            else
-            {
-                cout << "Player is not here" << endl;
+
+            if (r < ROOMS_PER_FLOOR - 1) {
+                cout << connections[f][r];
             }
-        }
+            
+
+    }
+    cout << endl;
     }
 
 }
 
 void renderObjectivesChecklist(const bool objectives[NUM_OBJECTIVES]) {
+    const char* objectiveNames[NUM_OBJECTIVES] = {
+        "Master Key",
+        "Clue 4",
+        "Clue 2",
+        "Clue 7",
+        "Cabinet Unlocked",
+        "Train Key",
+        "Fuse Collected",
+         "Fuse Installed",
+         "Lift Pass",
+         "Second Lift Activated",
+         "Passenger Rescued",
+         "Cat Carrier",
+         "Cat Secured",
+         "Train Prepared",
+         "Mission Won",
+         "Mission Failed"
+     };
+
 
     for (int i = 0; i < NUM_OBJECTIVES; i++) {
-        cout << "Objective:" << i + 1 << endl;
 
         if (objectives[i]) {
-            cout << "Completed" << endl;
+            cout << "[YES]" << objectiveNames[i] << " - Completed" << endl;
         }
         else {
-            cout << "Not Completed" << endl;
+            cout << "[NO]" << objectiveNames[i] << " - Not Completed" << endl;
         }
     }
 }
