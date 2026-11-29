@@ -133,7 +133,7 @@ bool loadGameStateFromFile(const char* filename,
         return false;
     }
 
-    if (TempFloor < 0 || TempFloor >= NUM_FLOORS || TempRoom < 0 || TempRoom >= ROOMS_PER_FLOOR) { 
+    if (TempFloor < 1 || TempFloor > NUM_FLOORS || TempRoom < 1 || TempRoom > ROOMS_PER_FLOOR) { 
         return false;
     }
 
