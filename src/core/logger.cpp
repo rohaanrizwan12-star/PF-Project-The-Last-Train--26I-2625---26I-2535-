@@ -3,6 +3,8 @@
 #include <fstream>
 #include <cstring>
 #include <iostream>
+#include <iomanip>
+
 
 // File persistence for savegame.txt and game_summary.txt using primitive variables
 
@@ -124,15 +126,15 @@ bool loadGameStateFromFile(const char* filename,
     // validate the file format
 
 
-    if (!(file >> line >> TempFloor >> TempRoom) || strcmp(line, "Position") != 0) {
+    if (!(file >> setw(sizeof(line)) >> line >> TempFloor >> TempRoom) || strcmp(line, "Position") != 0) {
         return false;
     }
 
-    if (TempFloor < 0 || TempFloor >= NUM_FLOORS || TempRoom < 0 || TempRoom >= ROOMS_PER_FLOOR) { 
+    if (TempFloor < 1 || TempFloor > NUM_FLOORS || TempRoom < 1 || TempRoom > ROOMS_PER_FLOOR) { 
         return false;
     }
 
-    if (!(file >> line >> TempEnergy) || strcmp(line, "Energy") != 0) {
+    if (!(file >> setw(sizeof(line)) >> line >> TempEnergy) || strcmp(line, "Energy") != 0) {
         return false;
     }                                                               
 
@@ -140,27 +142,27 @@ bool loadGameStateFromFile(const char* filename,
         return false;
     }
 
-    if (!(file >> line >> TempTime) || strcmp(line, "Time") != 0) {
+    if (!(file >> setw(sizeof(line)) >> line >> TempTime) || strcmp(line, "Time") != 0) {
         return false;
     }
     if (TempTime < 0 || TempTime > MAX_TIME) { 
         return false;
     }
 
-    if (!(file >> line >> TempScore) || strcmp(line, "Score") != 0) {
+    if (!(file >> setw(sizeof(line)) >> line >> TempScore) || strcmp(line, "Score") != 0) {
         return false;
     }
     if (TempScore < 0) { 
         return false;
     }
-    if (!(file >> line >> TempEmergencyTrips) || strcmp(line, "EmergencyTrips") != 0) {
+    if (!(file >> setw(sizeof(line)) >> line >> TempEmergencyTrips) || strcmp(line, "EmergencyTrips") != 0) {
         return false;
     }
     if (TempEmergencyTrips < 0) { 
         return false;
     }   
 
-    if (!(file >> line >> TempInventoryCount) || strcmp(line, "Inventory") != 0) {
+    if (!(file >> setw(sizeof(line)) >> line >> TempInventoryCount) || strcmp(line, "Inventory") != 0) {
         return false;
     }
     if (TempInventoryCount < 0 || TempInventoryCount > MAX_INVENTORY_CAPACITY) {
@@ -173,7 +175,7 @@ bool loadGameStateFromFile(const char* filename,
         }
     }
 
- if (!(file >> line) || strcmp(line, "Objectives") != 0) {
+    if (!(file >> setw(sizeof(line)) >> line) || strcmp(line, "Objectives") != 0) {
         return false;
     }
 
@@ -189,14 +191,14 @@ bool loadGameStateFromFile(const char* filename,
         for (int r = 0; r < ROOMS_PER_FLOOR; r++) {
             int FileFloor = 0;
             int FileRoom = 0;
-            if (!(file >> line >> FileFloor >> FileRoom) || strcmp(line, "Room") != 0) {
+            if (!(file >> setw(sizeof(line)) >> line >> FileFloor >> FileRoom) || strcmp(line, "Room") != 0) {
                 return false;
             }
             if (FileFloor < 0 || FileFloor >= NUM_FLOORS || FileRoom < 0 || FileRoom >= ROOMS_PER_FLOOR) {
                 return false;
             }
 
-            if (!(file >> line >> TempEntityCounts[FileFloor][FileRoom]) || strcmp(line, "EntityCount") != 0) {
+            if (!(file >> setw(sizeof(line)) >> line >> TempEntityCounts[FileFloor][FileRoom]) || strcmp(line, "EntityCount") != 0) {
                 return false;
             }
             if (TempEntityCounts[FileFloor][FileRoom] < 0 || TempEntityCounts[FileFloor][FileRoom] > MAX_ENTITIES_PER_ROOM) {
@@ -211,7 +213,7 @@ bool loadGameStateFromFile(const char* filename,
         }
     }
 
-    if (!(file >> line) || strcmp(line, "END") != 0) {
+    if (!(file >> setw(sizeof(line)) >> line) || strcmp(line, "END") != 0) {
         return false;
     }
 
