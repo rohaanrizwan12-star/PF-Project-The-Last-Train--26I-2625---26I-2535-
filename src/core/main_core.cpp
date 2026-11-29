@@ -3,6 +3,8 @@
 #include "../../include/logger.h"
 #include "../../include/viewer_iface.h"
 #include <iostream>
+#include <string>
+
 
 int main() {
     // Player State Primitives
@@ -42,6 +44,24 @@ int main() {
     std::cout << " THE LAST TRAIN - SIMULATION INITIALIZED   \n";
     std::cout << "===========================================\n";
 
+    std::cout<<"==========SELECT STARTING LOCATION==========\n";
+    
+    while (true)
+    {
+        std::cout<<"Enter floor (1-5) and room (1-4): ";
+
+        if (!(std::cin>>playerFloor>>playerRoom))
+        {
+            std::cout<<"Expected 2 integers. Exiting game. \n";
+            return 0;
+        }
+
+        if (validateStartingRoom(playerFloor,playerRoom, horizontalConn))
+            break;
+        
+        std::cout<<"Invalid starting location. Try again.\n";
+    }
+    
     runSimulation(playerFloor, playerRoom, energy, time, score,
                   inventory, inventoryCount, objectives, emergencyTripsLeft,
                   horizontalConn, roomEntities, entityCounts);
