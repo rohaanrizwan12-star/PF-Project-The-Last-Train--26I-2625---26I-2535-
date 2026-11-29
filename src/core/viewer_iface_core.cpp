@@ -19,7 +19,7 @@ cout << "Player's Current Score:" << score << endl;
 cout << "Inventory:" << endl;
 
 if (inventoryCount == 0) {
-    cout << "Empty";    
+    cout << "Empty"<<endl;    
 }
 else
 {
@@ -44,7 +44,7 @@ void renderRoomDetails(int floor, int room, const char roomEntities[NUM_FLOORS][
     {
         cout << "Entities in this room:" << endl;
         for (int i=0; i < entityCount; i++) {
-            cout << roomEntities[floor][room][i] << endl;
+            cout << roomEntities[floor-1][room-1][i] << endl;
         }
     }
 
